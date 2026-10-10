@@ -1,0 +1,3 @@
+[functions.share-trip]
+# This endpoint authenticates requests with the high-entropy trip share token in its body.
+verify_jwt = false

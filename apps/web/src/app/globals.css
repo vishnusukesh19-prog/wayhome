@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+  --color-deep-teal: #14313A;
+  --color-warm-paper: #F6F2EC;
+  --color-wayhome-ink: #1B1F22;
+  --color-muted-ink: #5E6A70;
+  --color-hairline: #DAD4CA;
+  --color-urgent: #E5484D;
+  --color-arrived: #3E9B6B;
+  --font-sans: "Figtree Variable", Figtree, sans-serif;
+}
+
+:root { color-scheme: light; --paper: #F6F2EC; --ink: #1B1F22; --muted: #5E6A70; --line: #DAD4CA; --teal: #14313A; --safe: #3E9B6B; --urgent: #E5484D; }
+* { box-sizing: border-box; }
+html, body { width: 100%; min-height: 100%; margin: 0; }
+body { background: var(--paper); color: var(--ink); font-family: "Figtree Variable", Figtree, sans-serif; font-size: 16px; -webkit-font-smoothing: antialiased; }
+button, a { font: inherit; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
+.map-muted .maplibregl-canvas { filter: grayscale(.84) sepia(.14) saturate(.62) brightness(1.03); }
+.maplibregl-ctrl-attrib { font-family: inherit !important; font-size: 15px !important; }
+.maplibregl-ctrl-group { border-radius: 10px !important; box-shadow: none !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }

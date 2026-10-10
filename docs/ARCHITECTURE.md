@@ -1,3 +1,5 @@
 # Wayhome architecture
 
 M1 is an Expo Router TypeScript mobile app with Supabase phone OTP, SecureStore-backed auth, and a Postgres schema whose tables all enable RLS. Only a signed-in owner may access profile, contacts, trips, locations, alerts, and evidence. Public trip viewing must use a token-validating Edge Function; direct anonymous table reads are intentionally absent. Provider secrets belong only in Edge Function secrets. Mobile public configuration uses `EXPO_PUBLIC_*` variables in local `.env`.
+
+The contact page is a Next.js App Router app in `/apps/web`. `/t/[token]` polls the `share-trip` Edge Function every five seconds using the share token in the request body. The function returns only the current location, accuracy, battery, ETA, destination, contact name, and trip state. It suppresses cached responses and returns no location after a trip is ended or marked arrived. The token is a 32-byte random database value; it acts as the viewer's bearer credential, so shared links should be treated as private.

@@ -10,8 +10,11 @@ create table public.trips(id uuid primary key default gen_random_uuid(),user_id 
 create table public.locations(id uuid primary key default gen_random_uuid(),trip_id uuid not null references public.trips(id) on delete cascade,lat double precision not null,lng double precision not null,accuracy double precision,battery double precision,recorded_at timestamptz not null default now());
 create table public.alerts(id uuid primary key default gen_random_uuid(),user_id uuid not null references auth.users(id) on delete cascade,trip_id uuid references public.trips(id) on delete set null,type public.alert_type not null,status public.alert_status not null default 'active',triggered_at timestamptz not null default now(),ended_at timestamptz);
 create table public.evidence(id uuid primary key default gen_random_uuid(),alert_id uuid not null references public.alerts(id) on delete cascade,storage_path text not null,created_at timestamptz not null default now());
-create function public.create_profile_for_new_user() returns trigger language plpgsql security definer set search_path = '' as $$ begin insert into public.profiles(id,phone) values(new.id,new.phone); return new; end; $$;
-create trigger on_auth_user_created after insert on auth.users for each row execute procedure public.create_profile_for_new_user();
+create schema if not exists wayhome_private;
+revoke all on schema wayhome_private from public, anon, authenticated;
+create function wayhome_private.create_profile_for_new_user() returns trigger language plpgsql security definer set search_path = '' as $$ begin insert into public.profiles(id,phone) values(new.id,new.phone); return new; end; $$;
+revoke all on function wayhome_private.create_profile_for_new_user() from public, anon, authenticated;
+create trigger on_auth_user_created after insert on auth.users for each row execute function wayhome_private.create_profile_for_new_user();
 alter table public.profiles enable row level security; alter table public.contacts enable row level security; alter table public.trips enable row level security; alter table public.locations enable row level security; alter table public.alerts enable row level security; alter table public.evidence enable row level security;
 create policy "profile owner" on public.profiles for all using(id=auth.uid()) with check(id=auth.uid());
 create policy "contact owner" on public.contacts for all using(user_id=auth.uid()) with check(user_id=auth.uid());
@@ -19,4 +22,4 @@ create policy "trip owner" on public.trips for all using(user_id=auth.uid()) wit
 create policy "locations trip owner" on public.locations for all using(exists(select 1 from public.trips t where t.id=trip_id and t.user_id=auth.uid())) with check(exists(select 1 from public.trips t where t.id=trip_id and t.user_id=auth.uid()));
 create policy "alert owner" on public.alerts for all using(user_id=auth.uid()) with check(user_id=auth.uid());
 create policy "evidence alert owner" on public.evidence for all using(exists(select 1 from public.alerts a where a.id=alert_id and a.user_id=auth.uid())) with check(exists(select 1 from public.alerts a where a.id=alert_id and a.user_id=auth.uid()));
-create index trips_owner_idx on public.trips(user_id); create index locations_trip_recorded_idx on public.locations(trip_id,recorded_at desc); create index alerts_owner_idx on public.alerts(user_id);
+create index trips_owner_idx on public.trips(user_id); create index locations_trip_recorded_idx on public.locations(trip_id,recorded_at desc); create index alerts_owner_idx on public.alerts(user_id); create index alerts_trip_active_idx on public.alerts(trip_id,triggered_at desc) where status='active';

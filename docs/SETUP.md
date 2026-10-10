@@ -32,8 +32,14 @@ Scan the Expo Go QR code. M3 requires a development build: `npm --workspace apps
 
 ## Run web
 
-M4 will add `/apps/web`; no web app exists in M1.
+Copy `apps/web/.env.example` to `apps/web/.env.local` and set the Supabase project URL. Then run:
+
+```sh
+npm run web
+```
+
+The contact route is `/t/<share-token>`. It requires the `share-trip` Edge Function to be deployed. The page asks that endpoint for a minimal public response; it never queries trip tables directly. For production maps, configure an OSM tile provider that suits your expected traffic. The default OpenStreetMap tile service is best-effort and has usage limits; retain visible attribution and do not suppress the browser Referer.
 
 ## Deploy Edge Functions
 
-M2 will add SMS and webhook functions. Then deploy with `npx supabase functions deploy FUNCTION_NAME` and configure credentials with `npx supabase secrets set KEY=value`. Never commit those secrets.
+Deploy the public share endpoint with `npx supabase functions deploy share-trip`. The function needs no SMS-provider credentials. Supabase supplies its project URL and service role key to the Edge runtime. M2 will add SMS and webhook functions; configure their provider credentials with `npx supabase secrets set KEY=value`. Never commit those secrets.
