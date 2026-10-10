@@ -1,0 +1,1 @@
+{"name":"wayhome","private":true,"version":"0.1.0","workspaces":["apps/mobile"],"scripts":{"mobile":"npm --workspace apps/mobile run start","lint":"npm --workspace apps/mobile run lint","typecheck":"npm --workspace apps/mobile run typecheck"}}
