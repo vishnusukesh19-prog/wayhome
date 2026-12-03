@@ -22,23 +22,31 @@ npx supabase link --project-ref YOUR_PROJECT_REF
 npx supabase db push
 ```
 
+## Local mobile storage
+
+The mobile app opens its SQLite database before rendering the screens. The database is the device-side source of truth for profile data, contacts, settings, last known location, and the persistent SMS outbox. Remote Supabase sync will update this cache when the sync milestones are implemented. Do not put Supabase service-role keys or SMS provider secrets in the app.
+
+The Settings screen includes a readiness check. Location permission can be requested there. Expo Go can report whether a text-message app is available, but it cannot verify Android direct-SMS permission or SIM delivery; those checks require the native Android SMS module and a development build.
+
 ## Run mobile
 
 ```sh
 npm run mobile
 ```
 
-Scan the Expo Go QR code. M3 requires a development build: `npm --workspace apps/mobile run android`.
+Scan the Expo Go QR code. Android background location and direct SIM SMS require a development build: `npm --workspace apps/mobile run android`.
 
 ## Run web
 
-Copy `apps/web/.env.example` to `apps/web/.env.local` and set the Supabase project URL. Then run:
+Copy `apps/web/.env.example` to `apps/web/.env.local` and set the Supabase project URL and publishable key (or legacy anon key). Never put a service-role key in a browser environment. Then run:
 
 ```sh
 npm run web
 ```
 
-The contact route is `/t/<share-token>`. It requires the `share-trip` Edge Function to be deployed. The page asks that endpoint for a minimal public response; it never queries trip tables directly. For production maps, configure an OSM tile provider that suits your expected traffic. The default OpenStreetMap tile service is best-effort and has usage limits; retain visible attribution and do not suppress the browser Referer.
+The home route provides phone OTP sign-in, trip creation and sharing, and trusted-contact management. Browser trip sharing requires location permission and keeping the page open; use the mobile app for background location. SMS invitations and SOS messages are not sent until an SMS provider is configured. The contact route is `/t/<share-token>`. It requires the `share-trip` Edge Function to be deployed. The page asks that endpoint for a minimal public response; it never queries trip tables directly. For production maps, configure an OSM tile provider that suits your expected traffic. The default OpenStreetMap tile service is best-effort and has usage limits; retain visible attribution and do not suppress the browser Referer.
+
+For a clickable prototype without phone sign-in, choose **Open the working prototype** on the welcome screen. Prototype trips and contacts are stored in that browser's local storage only. Prototype share links only show the saved trip plan in the same browser; they do not share live location or send SMS.
 
 ## Deploy Edge Functions
 

@@ -25,7 +25,7 @@ export default function TripMap({ current, destination }: Props) {
     if (!element.current || map.current) return;
     const instance = new maplibregl.Map({
       container: element.current, center: [current.lng, current.lat], zoom: 15,
-      attributionControl: true, cooperativeGestures: true,
+      attributionControl: {}, cooperativeGestures: true,
       style: { version: 8, sources: { osm: { type: 'raster', tiles: [process.env.NEXT_PUBLIC_OSM_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' } }, layers: [{ id: 'paper', type: 'background', paint: { 'background-color': '#EAE6DF' } }, { id: 'osm-raster', type: 'raster', source: 'osm' }] },
     });
     map.current = instance;
