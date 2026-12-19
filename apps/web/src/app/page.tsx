@@ -14,6 +14,7 @@ export default function HomePage() {
       </Link>
       <nav aria-label="Main navigation" className="flex items-center gap-3 sm:gap-7">
         <Link href="#how-it-works" className="hidden text-sm font-semibold text-[#5E6A70] transition hover:text-[#14313A] sm:inline">How it works</Link>
+        <Link href="/app" className="hidden text-sm font-semibold text-[#5E6A70] transition hover:text-[#14313A] sm:inline">Sign in</Link>
         <Link href="/hardware" className="inline-flex min-h-11 items-center rounded-full border border-[#DAD4CA] px-4 text-sm font-semibold text-[#14313A] transition hover:border-[#14313A]">Connect device <span aria-hidden="true" className="ml-2">↗</span></Link>
       </nav>
     </header>
@@ -25,6 +26,7 @@ export default function HomePage() {
         <p className="mt-7 max-w-xl text-lg leading-8 text-[#5E6A70] md:text-xl">Wayhome brings your trip plan, trusted people, emergency help and prototype device into one thoughtful safety dashboard.</p>
         <div className="mt-9 flex flex-wrap items-center gap-3">
           <Link href="/demo" className="inline-flex min-h-14 items-center justify-center rounded-full bg-[#14313A] px-7 text-[15px] font-semibold text-white shadow-[0_8px_20px_rgba(20,49,58,.14)] transition hover:-translate-y-0.5 hover:bg-[#1D4650]">Open the Wayhome demo <span aria-hidden="true" className="ml-5 text-lg">→</span></Link>
+          <Link href="/app" className="inline-flex min-h-14 items-center rounded-full px-5 text-[15px] font-semibold text-[#14313A] transition hover:bg-white/70">Sign in for live trips</Link>
           <a href="tel:112" className="inline-flex min-h-14 items-center rounded-full px-5 text-[15px] font-semibold text-[#14313A] transition hover:bg-white/70">Emergency call: 112</a>
         </div>
         <p className="mt-5 text-sm leading-6 text-[#6A7476]">Prototype mode keeps trip details in this browser. It does not send SMS or publish your location.</p>

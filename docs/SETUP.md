@@ -46,6 +46,14 @@ npm run web
 
 The home route provides phone OTP sign-in, trip creation and sharing, and trusted-contact management. Browser trip sharing requires location permission and keeping the page open; use the mobile app for background location. SMS invitations and SOS messages are not sent until an SMS provider is configured. The contact route is `/t/<share-token>`. It requires the `share-trip` Edge Function to be deployed. The page asks that endpoint for a minimal public response; it never queries trip tables directly. For production maps, configure an OSM tile provider that suits your expected traffic. The default OpenStreetMap tile service is best-effort and has usage limits; retain visible attribution and do not suppress the browser Referer.
 
+### Hardware telemetry and SOS SMS
+
+The dashboard can read the ESP32 over Web Serial. When signed in with an active trip, fresh device GPS fixes are stored in that trip. A device alert or the website SOS countdown creates an SOS record and calls the authenticated `send-sos` Edge Function. That function sends only to contacts whose owners confirm that they agreed to receive Wayhome SMS. It needs the migration `20261219090000_sos_sms_delivery_ledger.sql` and the Edge Function deployed.
+
+Configure these values only in Supabase Edge Function secrets, never in `apps/web/.env.local` or a `NEXT_PUBLIC_` variable: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and either `TWILIO_FROM_NUMBER` or `TWILIO_MESSAGING_SERVICE_SID`. Set `PUBLIC_WEB_URL` to the public HTTPS website origin so SMS can include a private trip link. Use a Twilio sender and message route approved for India, including any required sender registration. The firmware keeps its own SMS path disabled in this USB prototype; the browser makes the backend request.
+
+The live database must be active before applying migrations or deploying functions. Deploy with `npx supabase db push`, then `npx supabase functions deploy send-sos`. `share-trip` is a public token-based endpoint; `send-sos` requires a valid signed-in user. Test with an opted-in number you control before relying on it.
+
 For a clickable prototype without phone sign-in, choose **Open the working prototype** on the welcome screen. Prototype trips and contacts are stored in that browser's local storage only. Prototype share links only show the saved trip plan in the same browser; they do not share live location or send SMS.
 
 ## Deploy Edge Functions

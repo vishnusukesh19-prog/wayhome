@@ -1,6 +1,6 @@
 # Wayhome hardware to website prototype
 
-The `/hardware` page reads telemetry directly from an attached USB serial device in a desktop browser. Data stays in that browser tab; it is not uploaded to Supabase or shared with trip viewers.
+The dashboard and `/hardware` page read telemetry directly from an attached USB serial device in a desktop browser. Readings stay in that browser unless the owner is signed in and has an active trip. In that case fresh GPS fixes are added to the active trip, and the public trip page can show them. A hardware SOS frame starts the website SOS flow once per minute at most. The website requires a configured `send-sos` Edge Function to message opted-in contacts.
 
 ## Browser connection
 
@@ -17,7 +17,16 @@ The browser asks for permission after the user selects Connect. A disconnect but
 The firmware writes one JSON object followed by `\n` for each update. For example:
 
 ```json
-{"type":"wayhome.telemetry","state":"ready","gpsFix":true,"lat":12.345678,"lng":76.543210,"accuracyMeters":null,"soundLevel":312,"modemReady":true}
+{
+  "type": "wayhome.telemetry",
+  "state": "ready",
+  "gpsFix": true,
+  "lat": 12.345678,
+  "lng": 76.54321,
+  "accuracyMeters": null,
+  "soundLevel": 312,
+  "modemReady": true
+}
 ```
 
 Supported fields:
@@ -37,7 +46,8 @@ The photos show a development board consistent with the classic ESP32 layout, an
 
 ## Current limits
 
-- The website reads only data over the local USB cable. It does not send SMS or share a live trip.
+- Without a signed-in account and an active trip, the website reads data only over the local USB cable.
 - The prototype firmware copy emits telemetry, but the website will show no readings until the sketch is compiled and flashed to the physical board.
 - A connected USB port does not prove that GPS, modem, sound sensor, buzzer, battery or button wiring is correct.
-- Remote live trip sharing needs a separate authenticated device-to-backend path; USB data is visible only on the connected computer.
+- Remote live updates are sent from the signed-in browser over the user's Supabase session. Keep the browser open during a trip; Web Serial and browser location are not background services.
+- Device alert state can be triggered by the sound threshold as well as the physical button in the prototype firmware. Confirm the sound sensor threshold outdoors before enabling real SMS credentials.

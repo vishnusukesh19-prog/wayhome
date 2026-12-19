@@ -1,3 +1,7 @@
 [functions.share-trip]
 # This endpoint authenticates requests with the high-entropy trip share token in its body.
 verify_jwt = false
+
+[functions.send-sos]
+# SOS messages are sent only after the platform validates a signed-in user's JWT.
+verify_jwt = true
