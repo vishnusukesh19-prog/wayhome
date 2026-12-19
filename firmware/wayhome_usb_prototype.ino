@@ -19,9 +19,16 @@
 
 #include <TinyGPS++.h>
 
-// USB website prototype: SOS SMS is intentionally disabled in this build.
+// Optional private config is deliberately ignored by git; default stays SMS-safe.
+#if __has_include("wayhome_config.h")
+#include "wayhome_config.h"
+#endif
+#ifndef WAYHOME_SMS_ENABLED
 #define WAYHOME_SMS_ENABLED 0
+#endif
+#ifndef WAYHOME_EMERGENCY_NUMBER
 #define WAYHOME_EMERGENCY_NUMBER ""
+#endif
 
 // ── Serial ports ──────────────────────────────
 #define SIM_RX    16
@@ -85,19 +92,15 @@ bool waitFor(const char* token, uint32_t timeout_ms) {
 //  Boot & network setup
 // ═════════════════════════════════════════════
 bool waitStableBoot() {
-  Serial.println("[…] Waiting for SIM module boot…");
-  uint32_t start = millis();
-  while (millis() - start < 90000) {
-    waitFor("SMS DONE", 15000);
-    waitFor("PB DONE",   3000);
-    String buf = ""; uint32_t st = millis(); bool reset = false;
-    while (millis() - st < 8000) {
-      while (simSerial.available()) { char c = simSerial.read(); buf += c; Serial.write(c); }
-      if (buf.indexOf("*ATREADY") != -1) { reset = true; break; }
+  Serial.println("[…] Checking modem startup…");
+  for (uint8_t attempt = 0; attempt < 12; attempt++) {
+    if (atCmd("AT", 1000).indexOf("OK") != -1) {
+      Serial.println("[✓] Modem responds to AT commands");
+      return true;
     }
-    if (!reset) { Serial.println("[✓] SIM module stable"); return true; }
-    Serial.println("[!] Reset detected — waiting again…");
+    delay(500);
   }
+  Serial.println("[!] Modem not responding; continuing with GPS and local telemetry");
   return false;
 }
 
@@ -273,23 +276,19 @@ void setup() {
   Serial.println("SIM  : UART2 RX=GPIO16 TX=GPIO17");
   Serial.println("Sound: GPIO34  Buzzer: GPIO25  SOS: GPIO26\n");
 
-  // Init SIM
-  if (!waitStableBoot()) {
-    Serial.println("[!] SIM boot failed — SMS disabled, device still monitors");
-  } else {
-    for (uint8_t i = 0; i < 5; i++) {
-      if (atCmd("AT", 2000).indexOf("OK") != -1) break;
-      delay(1000);
-    }
+  // The modem/SIM are optional. Keep GPS and USB telemetry available without them.
+  if (waitStableBoot()) {
     atCmd("ATE0");
     atCmd("AT+CMEE=2", 2000);
-    atCmd("AT+CPIN?",  3000);
-
-    configureAirtel();
-    simReady = waitRegistered(120000);
-
-    if (!simReady) Serial.println("[!] Network failed — SMS disabled");
-    else           Serial.println("[✓] SIM ready — SMS enabled");
+    String simStatus = atCmd("AT+CPIN?", 3000);
+    if (simStatus.indexOf("+CPIN: READY") == -1) {
+      Serial.println("[!] No ready SIM detected — SMS disabled; GPS/USB telemetry continue");
+    } else {
+      configureAirtel();
+      simReady = waitRegistered(120000);
+      if (!simReady) Serial.println("[!] Network unavailable — SMS disabled");
+      else           Serial.println("[✓] SIM registered — SMS path ready when configured");
+    }
   }
 
   Serial.println("\n[✓] Monitoring started\n");

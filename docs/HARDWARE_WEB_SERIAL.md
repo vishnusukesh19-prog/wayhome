@@ -38,7 +38,7 @@ Supported fields:
 - `accuracyMeters`, `soundLevel`: number or `null`
 - `modemReady`: true only after the modem is ready for use
 
-The USB prototype sketch emits this frame about once per second after initialization, and immediately when an SOS starts or ends. The page ignores other human-readable debug lines. GPS coordinates appear after the GPS module gets a fresh fix; this can take time and usually works best outdoors with a clear sky view. Do not print phone numbers, message bodies, authentication tokens, or SIM credentials in telemetry.
+The USB prototype sketch emits this frame about once per second after initialization, and immediately when an SOS starts or ends. Modem startup checks are bounded; without a responding modem or ready SIM, GPS and telemetry still start and SMS remains disabled. The page ignores other human-readable debug lines. GPS coordinates appear after the GPS module gets a fresh fix; this can take time and usually works best outdoors with a clear sky view. Do not print phone numbers, message bodies, authentication tokens, or SIM credentials in telemetry.
 
 ## Board compatibility
 
