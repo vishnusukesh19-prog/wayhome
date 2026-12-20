@@ -77,7 +77,7 @@ export default function SOSControl({
     clearHoldTimer();
     setPhase("idle");
     setSeconds(5);
-    setHint("SOS cancelled. This website did not send any messages.");
+    setHint("SOS cancelled.");
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
@@ -107,15 +107,15 @@ export default function SOSControl({
     activated.current = true;
     if (!onActivated) {
       setDeliveryMessage(
-        "This website demo cannot send SMS or notify contacts.",
+        "Connect your locket and add an opted-in contact to send an SOS.",
       );
       return;
     }
-    setDeliveryMessage("Recording SOS and contacting opted-in people…");
+    setDeliveryMessage("Sending SOS request to your locket…");
     void onActivated()
       .then(() => {
         setDeliveryMessage(
-          "SOS recorded. Check the status below and call 112 for immediate help.",
+          "SOS request sent to the locket. GSM delivery is not confirmed. Call 112 for immediate help.",
         );
       })
       .catch((cause: unknown) => {
@@ -136,7 +136,7 @@ export default function SOSControl({
         aria-labelledby="sos-active-title"
       >
         <p className="text-sm font-semibold uppercase tracking-[.16em]">
-          {onActivated ? "SOS ALERT" : "SOS FLOW PREVIEW"}
+          SOS ALERT
         </p>
         <h2
           id="sos-active-title"
@@ -230,9 +230,7 @@ export default function SOSControl({
         </div>
       </div>
       <p className="mt-5 text-sm leading-relaxed text-[#5E6A70]">
-        {onActivated
-          ? "Press and hold to start a five-second SOS countdown. Cancel if you do not need help."
-          : "Website demo only. SMS is not sent in demo mode. Press and hold to preview the SOS countdown."}
+        Press and hold to start a five-second countdown. Cancel if you do not need help.
       </p>
     </section>
   );

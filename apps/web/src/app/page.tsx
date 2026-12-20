@@ -3,7 +3,7 @@ import Link from 'next/link';
 const highlights = [
   { number: '01', title: 'A clear SOS flow', text: 'Practice the emergency flow and keep the national emergency call close at hand.' },
   { number: '02', title: 'A trip shared on your terms', text: 'Plan a journey and choose who should be able to follow along.' },
-  { number: '03', title: 'Hardware, in the same place', text: 'Connect the prototype locket over USB to view device status and its GPS fix.' },
+  { number: '03', title: 'Your locket, connected', text: 'View device status and GPS, and send SOS texts through its GSM modem.' },
 ];
 
 export default function HomePage() {
@@ -14,7 +14,7 @@ export default function HomePage() {
       </Link>
       <nav aria-label="Main navigation" className="flex items-center gap-3 sm:gap-7">
         <Link href="#how-it-works" className="hidden text-sm font-semibold text-[#5E6A70] transition hover:text-[#14313A] sm:inline">How it works</Link>
-        <Link href="/app" className="hidden text-sm font-semibold text-[#5E6A70] transition hover:text-[#14313A] sm:inline">Sign in</Link>
+        <Link href="/demo" className="hidden text-sm font-semibold text-[#5E6A70] transition hover:text-[#14313A] sm:inline">Open Wayhome</Link>
         <Link href="/hardware" className="inline-flex min-h-11 items-center rounded-full border border-[#DAD4CA] px-4 text-sm font-semibold text-[#14313A] transition hover:border-[#14313A]">Connect device <span aria-hidden="true" className="ml-2">↗</span></Link>
       </nav>
     </header>
@@ -23,13 +23,12 @@ export default function HomePage() {
       <div className="relative z-10 max-w-2xl">
         <p className="inline-flex items-center gap-2 rounded-full border border-[#DAD4CA] bg-white/55 px-3 py-2 text-xs font-bold uppercase tracking-[.14em] text-[#42626A]"><span className="h-2 w-2 rounded-full bg-[#5D9A76]" /> A little more peace on the way home</p>
         <h1 className="mt-7 text-[clamp(52px,7.5vw,94px)] font-semibold leading-[.94] tracking-[-.065em]">Get home.<br /><span className="text-[#527078]">Feel connected.</span></h1>
-        <p className="mt-7 max-w-xl text-lg leading-8 text-[#5E6A70] md:text-xl">Wayhome brings your trip plan, trusted people, emergency help and prototype device into one thoughtful safety dashboard.</p>
+        <p className="mt-7 max-w-xl text-lg leading-8 text-[#5E6A70] md:text-xl">Your trip, trusted people, nearby help, and SOS locket in one place.</p>
         <div className="mt-9 flex flex-wrap items-center gap-3">
-          <Link href="/demo" className="inline-flex min-h-14 items-center justify-center rounded-full bg-[#14313A] px-7 text-[15px] font-semibold text-white shadow-[0_8px_20px_rgba(20,49,58,.14)] transition hover:-translate-y-0.5 hover:bg-[#1D4650]">Open the Wayhome demo <span aria-hidden="true" className="ml-5 text-lg">→</span></Link>
-          <Link href="/app" className="inline-flex min-h-14 items-center rounded-full px-5 text-[15px] font-semibold text-[#14313A] transition hover:bg-white/70">Sign in for live trips</Link>
+          <Link href="/demo" className="inline-flex min-h-14 items-center justify-center rounded-full bg-[#14313A] px-7 text-[15px] font-semibold text-white shadow-[0_8px_20px_rgba(20,49,58,.14)] transition hover:-translate-y-0.5 hover:bg-[#1D4650]">Open Wayhome <span aria-hidden="true" className="ml-5 text-lg">→</span></Link>
           <a href="tel:112" className="inline-flex min-h-14 items-center rounded-full px-5 text-[15px] font-semibold text-[#14313A] transition hover:bg-white/70">Emergency call: 112</a>
         </div>
-        <p className="mt-5 text-sm leading-6 text-[#6A7476]">Prototype mode keeps trip details in this browser. It does not send SMS or publish your location.</p>
+        <p className="mt-5 text-sm leading-6 text-[#6A7476]">Connect your locket and add an opted-in contact to send SOS texts over GSM.</p>
       </div>
 
       <div className="relative mx-auto w-full max-w-[540px]">
@@ -39,7 +38,7 @@ export default function HomePage() {
           <div aria-hidden="true" className="absolute -right-8 -top-12 h-56 w-56 rounded-full border border-white/10" />
           <div className="relative flex items-center justify-between">
             <div><p className="text-xs font-bold uppercase tracking-[.18em] text-[#AFC3C2]">WAYHOME COMPANION</p><p className="mt-2 text-lg font-semibold">Your safety, in view</p></div>
-            <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-[#D9E8DD]">Prototype</span>
+            <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-[#D9E8DD]">WAYHOME</span>
           </div>
           <div className="relative mt-7 rounded-[24px] border border-white/10 bg-white/[.07] p-5 sm:p-6">
             <div className="flex items-start justify-between gap-4">
@@ -67,7 +66,7 @@ export default function HomePage() {
       <div className="mx-auto max-w-7xl px-5 py-12 md:px-10 md:py-16">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div><p className="text-xs font-bold uppercase tracking-[.17em] text-[#527078]">THE WAYHOME TOOLKIT</p><h2 className="mt-3 text-3xl font-semibold tracking-[-.04em] md:text-4xl">One calm place to start.</h2></div>
-          <p className="max-w-md text-[15px] leading-7 text-[#687477]">Explore the website prototype and see how its key safety tools fit together.</p>
+          <p className="max-w-md text-[15px] leading-7 text-[#687477]">A few simple tools to help you feel more connected on the way home.</p>
         </div>
         <div className="mt-8 grid gap-4 md:grid-cols-3">
           {highlights.map((item) => <article key={item.number} className="rounded-[22px] border border-[#E2DDD5] bg-[#F9F7F3] p-6 transition hover:-translate-y-1 hover:shadow-[0_12px_32px_rgba(20,49,58,.07)]"><p className="text-xs font-bold tracking-[.16em] text-[#789198]">{item.number}</p><h3 className="mt-5 text-xl font-semibold tracking-[-.02em]">{item.title}</h3><p className="mt-2 text-[15px] leading-7 text-[#687477]">{item.text}</p></article>)}
@@ -75,6 +74,6 @@ export default function HomePage() {
       </div>
     </section>
 
-    <footer className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-6 text-sm text-[#687477] sm:flex-row sm:items-center sm:justify-between md:px-10"><p>Wayhome is a prototype and does not contact emergency services automatically.</p><a href="tel:112" className="font-semibold text-[#14313A] underline decoration-[#AAB9B8] underline-offset-4">For immediate help in India, call 112</a></footer>
+    <footer className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-6 text-sm text-[#687477] sm:flex-row sm:items-center sm:justify-between md:px-10"><p>Wayhome cannot call emergency services for you.</p><a href="tel:112" className="font-semibold text-[#14313A] underline decoration-[#AAB9B8] underline-offset-4">For immediate help in India, call 112</a></footer>
   </main>;
 }

@@ -143,7 +143,7 @@ export default function NearbyPolice({ storageKey = 'demo' }: { storageKey?: str
   return <section aria-labelledby="nearby-police-title" className="border-y border-[#DAD4CA] py-7">
     <p className="text-sm font-semibold uppercase tracking-[.13em] text-[#5E6A70]">NEARBY HELP</p>
     <h2 id="nearby-police-title" className="mt-2 text-3xl font-semibold tracking-[-.035em]">Find a nearby police station</h2>
-    <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-[#5E6A70]">Use your current location for a nearby search, or save a familiar area for quick access next time. Your coordinates are sent to OpenStreetMap for the station search and are not saved by Wayhome.</p>
+    <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-[#5E6A70]">Use your current location or search a saved area. Location is sent to OpenStreetMap to find nearby stations.</p>
 
     <div className="mt-5 flex flex-wrap gap-3">
       <button type="button" disabled={busy !== null} onClick={findCurrentLocation} className="min-h-12 rounded-[12px] bg-[#14313A] px-5 font-semibold text-white disabled:opacity-50">

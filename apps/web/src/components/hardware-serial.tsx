@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   parseTelemetryLine,
   type SerialPortLike,
+  type GsmSosSender,
   type WayhomeTelemetry,
 } from "../lib/hardware-serial";
 
@@ -12,15 +13,17 @@ type ConnectionState =
 
 export default function HardwareSerial({
   onTelemetry,
+  onGsmSosReady,
 }: {
   onTelemetry?: (telemetry: WayhomeTelemetry) => void;
+  onGsmSosReady?: (sender: GsmSosSender | null) => void;
 }) {
   const [connection, setConnection] = useState<ConnectionState>("disconnected");
   const [telemetry, setTelemetry] = useState<WayhomeTelemetry | null>(null);
   const [receivedAt, setReceivedAt] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
   const [message, setMessage] = useState(
-    "Connect the locket to read its local telemetry.",
+    "Connect the locket to see its status and location.",
   );
   const [error, setError] = useState("");
   const portRef = useRef<SerialPortLike | null>(null);
@@ -30,6 +33,8 @@ export default function HardwareSerial({
   const stoppingRef = useRef(false);
   const onTelemetryRef = useRef(onTelemetry);
   onTelemetryRef.current = onTelemetry;
+  const onGsmSosReadyRef = useRef(onGsmSosReady);
+  onGsmSosReadyRef.current = onGsmSosReady;
 
   useEffect(() => {
     if (!navigator.serial) setConnection("unsupported");
@@ -39,6 +44,7 @@ export default function HardwareSerial({
       stoppingRef.current = true;
       void readerRef.current?.cancel().catch(() => undefined);
       void portRef.current?.close().catch(() => undefined);
+      onGsmSosReadyRef.current?.(null);
     };
   }, []);
 
@@ -58,8 +64,20 @@ export default function HardwareSerial({
       });
       await port.open({ baudRate: 115200 });
       portRef.current = port;
+      onGsmSosReadyRef.current?.(async (recipients) => {
+        if (!port.writable) throw new Error("The locket USB write stream is unavailable.");
+        const validRecipients = recipients.filter((number) => /^\+[1-9]\d{7,14}$/.test(number));
+        if (!validRecipients.length) throw new Error("Add at least one opted-in contact with a valid international phone number.");
+        if (validRecipients.length > 5) throw new Error("The locket can send an SOS to up to five opted-in contacts at once.");
+        const writer = port.writable.getWriter();
+        try {
+          await writer.write(new TextEncoder().encode(`WAYHOME_SOS|${validRecipients.join(",")}\n`));
+        } finally {
+          writer.releaseLock();
+        }
+      });
       setConnection("connected");
-      setMessage("USB connected. Waiting for a Wayhome telemetry message.");
+      setMessage("Locket connected. Waiting for device updates.");
       void readTelemetry(port);
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === "NotFoundError") {
@@ -102,7 +120,7 @@ export default function HardwareSerial({
           if (!next) continue;
           setTelemetry(next);
           setReceivedAt(Date.now());
-          setMessage("Receiving device status and GPS data over USB.");
+          setMessage("Locket connected and sending updates.");
           onTelemetryRef.current?.(next);
         }
       }
@@ -123,6 +141,7 @@ export default function HardwareSerial({
         setConnection("disconnected");
         setMessage("The USB serial connection closed.");
         portRef.current = null;
+        onGsmSosReadyRef.current?.(null);
       }
     }
   }
@@ -133,6 +152,7 @@ export default function HardwareSerial({
     const port = portRef.current;
     readerRef.current = null;
     portRef.current = null;
+    onGsmSosReadyRef.current?.(null);
     try {
       await reader?.cancel();
       await port?.close();
@@ -168,9 +188,7 @@ export default function HardwareSerial({
             Connect your safety locket
           </h2>
           <p className="mt-3 text-[15px] leading-relaxed text-[#5E6A70]">
-            {onTelemetry
-              ? "Read GPS and device status over USB. During an active trip, fresh locket GPS fixes update your trip. SOS texts need the secure SMS service to be configured."
-              : "Read device status over USB in this browser. Open the signed-in dashboard to share GPS during an active trip or trigger configured SOS texts."}
+            View your locket’s GPS and device status. SOS texts go from its GSM modem to opted-in contacts.
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-3">
@@ -200,9 +218,7 @@ export default function HardwareSerial({
           role="status"
           className="mt-6 border-l-2 border-[#B7791F] pl-3 text-[15px] leading-relaxed"
         >
-          This browser does not expose USB serial. Use desktop Chrome or another
-          Chromium browser on this computer, then open Wayhome at localhost or a
-          secure HTTPS address.
+          Connect using Chrome or Brave on a computer, then allow access to the locket.
         </p>
       )}
       {error && (
@@ -284,7 +300,7 @@ export default function HardwareSerial({
             <p className="mt-2 text-[15px] text-[#5E6A70]">
               {receivedAt ? (
                 <>
-                  Received by this browser{" "}
+                  Updated{" "}
                   <time dateTime={new Date(receivedAt).toISOString()}>
                     {new Date(receivedAt).toLocaleTimeString()}
                   </time>
@@ -333,19 +349,13 @@ export default function HardwareSerial({
             />
             <p className="mt-4 text-sm leading-relaxed text-[#5E6A70]">
               {stale
-                ? "No telemetry has arrived for more than 10 seconds. The shown fix may be out of date."
-                : "The website marks the sample stale after 10 seconds without another telemetry frame."}
+                ? "No new device update for 10 seconds. This location may be out of date."
+                : "Device status is up to date."}
             </p>
           </div>
         </div>
       )}
 
-      <p className="mt-8 border-t border-[#DAD4CA] pt-5 text-sm leading-relaxed text-[#5E6A70]">
-        The CP210x driver makes the serial device available to Windows. The
-        device firmware must also send newline-separated Wayhome JSON telemetry
-        at 115200 baud. See the hardware connection notes for the message
-        format.
-      </p>
     </section>
   );
 }

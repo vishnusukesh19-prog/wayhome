@@ -57,6 +57,8 @@ int  loudCounter    = 0;
 bool simReady       = false;
 bool sosInProgress  = false;   // prevent re-entrant SOS
 
+bool gpsFixIsFresh();
+
 // ═════════════════════════════════════════════
 //  AT command helper
 // ═════════════════════════════════════════════
@@ -182,6 +184,57 @@ bool sendSafetyMessage(const String& message) {
 #endif
 }
 
+// Browser-to-device command: WAYHOME_SOS|+E164,+E164\n
+// The browser forwards only contacts whose consent is confirmed.
+void handleUsbCommand(String command) {
+  const String prefix = "WAYHOME_SOS|";
+  if (!command.startsWith(prefix)) return;
+  String list = command.substring(prefix.length());
+  uint8_t sent = 0;
+  uint8_t failed = 0;
+  String message = "WAYHOME SOS: Please check on me.";
+  if (gpsFixIsFresh()) {
+    message += " Location: https://maps.google.com/?q=";
+    message += String(gps.location.lat(), 6);
+    message += ",";
+    message += String(gps.location.lng(), 6);
+  } else {
+    message += " GPS location is not available yet.";
+  }
+
+  if (!simReady) {
+    Serial.println("[SOS] Not sent: SIM is missing or the modem is not registered.");
+    Serial.println("{\"type\":\"wayhome.sos.result\",\"sent\":0,\"failed\":0,\"error\":\"modem_not_ready\"}");
+    return;
+  }
+
+  uint8_t recipientCount = 0;
+  int start = 0;
+  while (start < list.length() && recipientCount < 5) {
+    int comma = list.indexOf(',', start);
+    String number = comma < 0 ? list.substring(start) : list.substring(start, comma);
+    bool valid = number.length() >= 9 && number.length() <= 16 && number[0] == '+';
+    for (uint8_t i = 1; valid && i < number.length(); i++) {
+      if (number[i] < '0' || number[i] > '9') valid = false;
+    }
+    if (!valid) {
+      failed++;
+    } else if (sendSMS(number.c_str(), message)) {
+      sent++;
+    } else {
+      failed++;
+    }
+    recipientCount++;
+    if (comma < 0) break;
+    start = comma + 1;
+  }
+  Serial.print("{\"type\":\"wayhome.sos.result\",\"sent\":");
+  Serial.print(sent);
+  Serial.print(",\"failed\":");
+  Serial.print(failed);
+  Serial.println("}");
+}
+
 // ═════════════════════════════════════════════
 //  Buzzer alert
 // ═════════════════════════════════════════════
@@ -194,6 +247,9 @@ void buzzAlert() {
 
 // Newline-delimited JSON telemetry consumed by the local Wayhome /hardware page.
 uint32_t lastTelemetryAt = 0;
+char usbCommandBuffer[160];
+uint8_t usbCommandLength = 0;
+bool usbCommandOverflow = false;
 bool gpsFixIsFresh() {
   return gps.location.isValid() && gps.location.age() <= 10000;
 }
@@ -208,13 +264,13 @@ void emitTelemetry(int soundValue, bool force = false) {
   Serial.print(sosInProgress ? "alert" : simReady ? "ready" : "offline");
   Serial.print("\",\"gpsFix\":");
   Serial.print(hasFix ? "true" : "false");
-  Serial.print("\",\"lat\":");
+  Serial.print(",\"lat\":");
   if (hasFix) Serial.print(gps.location.lat(), 6); else Serial.print("null");
-  Serial.print("\",\"lng\":");
+  Serial.print(",\"lng\":");
   if (hasFix) Serial.print(gps.location.lng(), 6); else Serial.print("null");
-  Serial.print("\",\"accuracyMeters\":null,\"soundLevel\":");
+  Serial.print(",\"accuracyMeters\":null,\"soundLevel\":");
   Serial.print(soundValue);
-  Serial.print("\",\"modemReady\":");
+  Serial.print(",\"modemReady\":");
   Serial.print(simReady ? "true" : "false");
   Serial.println("}");
 }
@@ -298,6 +354,24 @@ void setup() {
 //  Loop
 // ═════════════════════════════════════════════
 void loop() {
+  // Read website commands without interrupting the continuous GPS feed.
+  while (Serial.available()) {
+    const char c = Serial.read();
+    if (c == '\r') continue;
+    if (c == '\n') {
+      if (!usbCommandOverflow && usbCommandLength > 0) {
+        usbCommandBuffer[usbCommandLength] = '\0';
+        handleUsbCommand(String(usbCommandBuffer));
+      }
+      usbCommandLength = 0;
+      usbCommandOverflow = false;
+    } else if (usbCommandLength < sizeof(usbCommandBuffer) - 1) {
+      usbCommandBuffer[usbCommandLength++] = c;
+    } else {
+      usbCommandOverflow = true;
+    }
+  }
+
   // Feed GPS
   while (GPSSerial.available()) gps.encode(GPSSerial.read());
 

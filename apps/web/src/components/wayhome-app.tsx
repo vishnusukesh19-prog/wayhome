@@ -12,7 +12,7 @@ import {
 import SOSControl from "./sos-control";
 import NearbyPolice from "./nearby-police";
 import HardwareSerial from "./hardware-serial";
-import type { WayhomeTelemetry } from "../lib/hardware-serial";
+import type { GsmSosSender, WayhomeTelemetry } from "../lib/hardware-serial";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -65,6 +65,7 @@ export default function WayhomeApp({
   const lastHardwareLocationAt = useRef(0);
   const lastHardwareAlertAt = useRef(0);
   const hardwareWasAlerting = useRef(false);
+  const gsmSosSender = useRef<GsmSosSender | null>(null);
 
   const enterPreview = useCallback(() => {
     let saved: DemoData = { contacts: [], trip: null };
@@ -222,40 +223,33 @@ export default function WayhomeApp({
     setContacts([]);
   }
   async function triggerSos() {
-    if (!supabase || !user)
-      throw new Error(
-        "Sign in to record an SOS alert. Call 112 if you need immediate help.",
-      );
-    const { data: alert, error: alertError } = await supabase
-      .from("alerts")
-      .insert({
+    const recipients = contacts
+      .filter(
+        (contact) =>
+          contact.status === "accepted" &&
+          (contact.tier === "sos_only" || contact.tier === "trips_and_sos") &&
+          /^\+[1-9]\d{7,14}$/.test(contact.phone),
+      )
+      .map((contact) => contact.phone);
+    if (!recipients.length)
+      throw new Error("Add an opted-in contact with a valid international phone number before using GSM SOS.");
+    if (recipients.length > 5)
+      throw new Error("The locket can send an SOS to up to five opted-in contacts at once.");
+    if (!gsmSosSender.current)
+      throw new Error("Connect the locket over USB first. SOS was not sent. Call 112 if you need immediate help.");
+    if (supabase && user) {
+      const { error: alertError } = await supabase.from("alerts").insert({
         user_id: user.id,
-        trip_id:
-          trip && ["active", "overdue", "alert"].includes(trip.status)
-            ? trip.id
-            : null,
+        trip_id: trip && ["active", "overdue", "alert"].includes(trip.status) ? trip.id : null,
         type: "sos",
         status: "active",
-      })
-      .select("id")
-      .single();
-    if (alertError)
-      throw new Error(
-        "The SOS could not be recorded. Call 112 if you need immediate help.",
-      );
-    const { data, error: sendError } = await supabase.functions.invoke(
-      "send-sos",
-      { body: { alertId: alert.id } },
-    );
-    if (sendError || data?.error)
-      throw new Error(
-        "SOS recorded, but SMS delivery could not be confirmed. Call 112 if you need immediate help.",
-      );
-    const sentCount = typeof data?.sent === "number" ? data.sent : 0;
+      });
+      if (alertError)
+        throw new Error("The SOS could not be recorded. Call 112 if you need immediate help.");
+    }
+    await gsmSosSender.current(recipients);
     setNotice(
-      sentCount
-        ? `SOS sent to ${sentCount} trusted contact${sentCount === 1 ? "" : "s"}. Call 112 for immediate help.`
-        : "SOS recorded, but no opted-in contacts could be notified. Call 112 if you need immediate help.",
+      "SOS request sent to the locket. GSM texts need an active SIM and coverage. Call 112 for immediate help.",
     );
   }
   async function handleHardwareTelemetry(telemetry: WayhomeTelemetry) {
@@ -320,9 +314,7 @@ export default function WayhomeApp({
       setShowTripForm(false);
       setDestination("");
       setEta("");
-      setNotice(
-        "Prototype trip saved on this browser. No location is being collected or shared.",
-      );
+      setNotice("Trip saved.");
       return;
     }
     if (!supabase || !user) return;
@@ -379,7 +371,7 @@ export default function WayhomeApp({
     if (preview) {
       setTrip(null);
       savePrototype({ contacts, trip: null });
-      setNotice("Prototype trip ended.");
+      setNotice("Trip ended.");
       return;
     }
     if (!supabase || !trip) return;
@@ -397,7 +389,7 @@ export default function WayhomeApp({
   }
   async function addContact(event: FormEvent) {
     event.preventDefault();
-    if (!preview && !/^\+[1-9]\d{7,14}$/.test(contactPhone.trim())) {
+    if ((contactConsent || !preview) && !/^\+[1-9]\d{7,14}$/.test(contactPhone.trim())) {
       setError(
         "Enter the contact number in international format, such as +919876543210.",
       );
@@ -410,7 +402,7 @@ export default function WayhomeApp({
           id: crypto.randomUUID(),
           name: contactName.trim(),
           phone: contactPhone.trim() || "Not provided",
-          status: "pending",
+          status: contactConsent ? "accepted" : "pending",
           tier: "trips_and_sos",
         },
       ];
@@ -419,7 +411,9 @@ export default function WayhomeApp({
       setContactName("");
       setContactPhone("");
       setContactConsent(false);
-      setNotice("Contact saved in this browser only. No SMS was sent.");
+      setNotice(contactConsent
+        ? "Contact saved as opted in. A connected locket can text this number over GSM."
+        : "Contact saved in this browser only. They will not receive SOS texts until you confirm consent.");
       return;
     }
     if (!supabase) return;
@@ -471,7 +465,7 @@ export default function WayhomeApp({
     );
     setNotice(
       preview
-        ? "Prototype link copied. It shows this trip plan only; no location is shared."
+        ? "Trip link copied. Live location is not included."
         : "Private trip link copied. Share it with someone you trust.",
     );
   }
@@ -664,15 +658,17 @@ export default function WayhomeApp({
               Trusted contacts
             </NavButton>
           </nav>
-          <div className="mt-auto border-t border-[#DAD4CA] pt-5">
-            <p className="truncate text-sm text-[#5E6A70]">{user?.phone}</p>
-            <button
-              onClick={signOut}
-              className="mt-3 min-h-11 text-sm font-semibold"
-            >
-              Sign out
-            </button>
-          </div>
+          {!preview && (
+            <div className="mt-auto border-t border-[#DAD4CA] pt-5">
+              <p className="truncate text-sm text-[#5E6A70]">{user?.phone}</p>
+              <button
+                onClick={signOut}
+                className="mt-3 min-h-11 text-sm font-semibold"
+              >
+                Sign out
+              </button>
+            </div>
+          )}
         </aside>
         <section className="min-w-0 flex-1 px-5 pb-28 pt-6 md:px-12 md:py-10">
           <header className="flex items-center justify-between border-b border-[#DAD4CA] pb-5">
@@ -684,34 +680,18 @@ export default function WayhomeApp({
                 WAYHOME / {section === "home" ? "HOME" : "TRUSTED CONTACTS"}
               </p>
             </div>
-            <button
-              onClick={signOut}
-              className="min-h-11 px-3 text-sm font-semibold md:hidden"
-            >
-              Sign out
-            </button>
+            {!preview && (
+              <button
+                onClick={signOut}
+                className="min-h-11 px-3 text-sm font-semibold md:hidden"
+              >
+                Sign out
+              </button>
+            )}
             <span className="hidden text-sm text-[#5E6A70] md:block">
               {profileName || user?.phone}
             </span>
           </header>
-          {preview && (
-            <div
-              className="mt-5 border-l-2 border-[#14313A] pl-3 text-[15px] leading-relaxed text-[#5E6A70]"
-              role="status"
-            >
-              <span className="font-semibold text-[#14313A]">
-                Prototype mode.
-              </span>{" "}
-              Data is saved only in this browser. No live location or messages
-              are sent.{" "}
-              <a
-                className="font-semibold text-[#14313A] underline"
-                href="/app"
-              >
-                Sign in for live trips
-              </a>
-            </div>
-          )}
           {notice && (
             <div
               className="mt-5 flex items-start justify-between gap-4 border-l-2 border-[#14313A] pl-3 text-[15px] text-[#5E6A70]"
@@ -755,14 +735,13 @@ export default function WayhomeApp({
                   Get home, and let someone know you did.
                 </h1>
               </div>
-              <SOSControl
-                onActivated={preview || !user ? undefined : triggerSos}
-              />
+              <SOSControl onActivated={triggerSos} />
               <div className="my-8 overflow-hidden rounded-[24px] border border-[#E1DBD1] bg-white/65 px-5 shadow-[0_16px_48px_rgba(45,51,47,.05)] md:px-8">
                 <HardwareSerial
-                  onTelemetry={
-                    preview || !user ? undefined : handleHardwareTelemetry
-                  }
+                  onTelemetry={handleHardwareTelemetry}
+                  onGsmSosReady={(sender) => {
+                    gsmSosSender.current = sender;
+                  }}
                 />
               </div>
               <NearbyPolice storageKey={user?.id ?? "demo"} />
@@ -781,18 +760,18 @@ export default function WayhomeApp({
                       </p>
                       <p className="mt-2 text-[#5E6A70]">
                         {trip.prototype
-                          ? "This prototype has no live location. Its trip plan is saved in this browser."
+                          ? "Live location sharing is off for this trip."
                           : "Keep this page open so your location can update."}
                       </p>
                       <div className="mt-6 flex flex-wrap gap-3">
-                        <button
-                          onClick={copyShareLink}
-                          className="min-h-12 rounded-[12px] bg-[#14313A] px-5 font-semibold text-white"
-                        >
-                          {trip.prototype
-                            ? "Copy prototype link"
-                            : "Copy private trip link"}
-                        </button>
+                        {!trip.prototype && (
+                          <button
+                            onClick={copyShareLink}
+                            className="min-h-12 rounded-[12px] bg-[#14313A] px-5 font-semibold text-white"
+                          >
+                            Copy trip link
+                          </button>
+                        )}
                         <button
                           disabled={busy}
                           onClick={endTrip}
@@ -801,19 +780,19 @@ export default function WayhomeApp({
                           End trip
                         </button>
                       </div>
-                      <p className="mt-4 break-all text-sm text-[#5E6A70]">
-                        {typeof window !== "undefined"
-                          ? `${window.location.origin}/t/${trip.share_token}`
-                          : ""}
-                      </p>
+                      {!trip.prototype && (
+                        <p className="mt-4 break-all text-sm text-[#5E6A70]">
+                          {typeof window !== "undefined"
+                            ? `${window.location.origin}/t/${trip.share_token}`
+                            : ""}
+                        </p>
+                      )}
                     </div>
                   ) : (
                     <div className="mt-5 border-b border-[#DAD4CA] pb-7">
                       <p className="text-3xl font-semibold">No active trip.</p>
                       <p className="mt-2 max-w-xl leading-relaxed text-[#5E6A70]">
-                        {preview
-                          ? "Create a local prototype trip to explore the flow."
-                          : "Start a trip when you’re ready to share your journey with someone you trust."}
+                        Start a trip when you’re ready to share your journey with someone you trust.
                       </p>
                       {!showTripForm && (
                         <button
@@ -855,8 +834,8 @@ export default function WayhomeApp({
                         className="min-h-14 w-full border-b border-[#DAD4CA] bg-transparent px-1 text-lg outline-none focus:border-[#14313A]"
                       />
                       <p className="text-sm leading-relaxed text-[#5E6A70]">
-                        {preview
-                          ? "Prototype mode does not request or share your location."
+            {preview
+                          ? "Live location sharing is off for this trip."
                           : "Your browser will ask to use your location. Keep this page open during the trip; browser location may pause in the background."}
                       </p>
                       <div className="flex gap-3">
@@ -867,7 +846,7 @@ export default function WayhomeApp({
                           {busy
                             ? "Starting…"
                             : preview
-                              ? "Save prototype trip"
+                              ? "Save trip"
                               : "Start sharing"}
                         </button>
                         <button
@@ -908,9 +887,9 @@ export default function WayhomeApp({
                       SMS ALERTS
                     </p>
                     <p className="mt-3 leading-relaxed text-[#5E6A70]">
-                      SOS SMS goes only to contacts who have agreed to receive
-                      alerts; messaging credentials are set on the secure
-                      Supabase function.
+                      The connected locket sends SOS texts to opted-in contacts
+                      over GSM. An active SIM and coverage are required. Call
+                      112 for immediate help.
                     </p>
                   </div>
                 </aside>
@@ -926,7 +905,7 @@ export default function WayhomeApp({
               </h1>
               <p className="mt-4 max-w-2xl leading-relaxed text-[#5E6A70]">
                 {preview
-                  ? "Add sample contacts to explore the prototype. They stay in this browser; no SMS is sent."
+                  ? "Saved on this device. Only people who agreed to receive alerts are included in SOS texts."
                   : "Add people you trust. Only confirm consent after they agree to receive trip and SOS texts."}
               </p>
               <form
@@ -941,7 +920,7 @@ export default function WayhomeApp({
                   className="min-h-14 border-b border-[#DAD4CA] bg-transparent px-1 outline-none focus:border-[#14313A]"
                 />
                 <input
-                  required={!preview}
+                  required={!preview || contactConsent}
                   type="tel"
                   inputMode="tel"
                   autoComplete="tel"
@@ -949,13 +928,12 @@ export default function WayhomeApp({
                   onChange={(event) => setContactPhone(event.target.value)}
                   placeholder={
                     preview
-                      ? "Phone (not needed for prototype)"
+                      ? "Phone in international format for GSM SOS"
                       : "Phone, including country code"
                   }
                   className="min-h-14 border-b border-[#DAD4CA] bg-transparent px-1 outline-none focus:border-[#14313A]"
                 />
-                {!preview && (
-                  <label className="flex items-start gap-3 text-sm leading-relaxed text-[#5E6A70] sm:col-span-2">
+                <label className="flex items-start gap-3 text-sm leading-relaxed text-[#5E6A70] sm:col-span-2">
                     <input
                       type="checkbox"
                       required
@@ -967,8 +945,7 @@ export default function WayhomeApp({
                     />
                     I confirm this person agreed to receive Wayhome trip and SOS
                     SMS.
-                  </label>
-                )}
+                </label>
                 <button
                   disabled={busy}
                   className="min-h-14 w-fit rounded-[12px] bg-[#14313A] px-6 font-semibold text-white disabled:opacity-50"
@@ -1009,10 +986,6 @@ export default function WayhomeApp({
               </div>
             </div>
           )}
-          <footer className="mt-16 border-t border-[#DAD4CA] pt-5 text-sm leading-relaxed text-[#5E6A70]">
-            Location updates use this browser’s location permission. For
-            continuous background sharing, use the Wayhome mobile app.
-          </footer>
         </section>
       </div>
       <nav className="fixed inset-x-0 bottom-0 flex border-t border-[#DAD4CA] bg-[#F6F2EC] md:hidden">

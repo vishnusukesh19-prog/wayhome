@@ -9,8 +9,11 @@ export type WayhomeTelemetry = {
   modemReady: boolean;
 };
 
+export type GsmSosSender = (recipients: string[]) => Promise<void>;
+
 type SerialPortLike = {
   readable: ReadableStream<Uint8Array> | null;
+  writable: WritableStream<Uint8Array> | null;
   open(options: { baudRate: number }): Promise<void>;
   close(): Promise<void>;
   getInfo(): { usbVendorId?: number; usbProductId?: number };
