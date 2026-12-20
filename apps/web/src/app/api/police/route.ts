@@ -8,6 +8,10 @@ type OverpassElement = {
 };
 
 const SEARCH_RADIUS_METERS = 15000;
+const OVERPASS_ENDPOINTS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+];
 const DIRECTORY_SOURCE =
   "https://ahtudk.blogspot.com/p/mangaluru-city-police.html";
 const POLICE_CONTACTS = [
@@ -74,6 +78,38 @@ function directoryPhone(name: string) {
   );
 }
 
+async function fetchPoliceElements(query: string) {
+  const failures: string[] = [];
+  for (const endpoint of OVERPASS_ENDPOINTS) {
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+          "User-Agent": "WayhomeWebsite/1.0 (nearby police station lookup)",
+        },
+        body: new URLSearchParams({ data: query }),
+        signal: AbortSignal.timeout(15000),
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        failures.push(`${new URL(endpoint).hostname}: HTTP ${response.status}`);
+        continue;
+      }
+      const result = (await response.json()) as { elements?: unknown };
+      if (!Array.isArray(result.elements))
+        throw new Error("The station service returned an invalid response.");
+      return result.elements as OverpassElement[];
+    } catch (cause) {
+      failures.push(
+        cause instanceof Error ? cause.message : "Network request failed",
+      );
+    }
+  }
+  throw new Error(failures.join("; "));
+}
+
 export async function POST(request: Request) {
   let coordinates: { lat?: unknown; lon?: unknown };
   try {
@@ -105,24 +141,8 @@ export async function POST(request: Request) {
   const query = `[out:json][timeout:20];(node["amenity"="police"](around:${SEARCH_RADIUS_METERS},${lat},${lon});way["amenity"="police"](around:${SEARCH_RADIUS_METERS},${lat},${lon});relation["amenity"="police"](around:${SEARCH_RADIUS_METERS},${lat},${lon}););out center tags;`;
 
   try {
-    const response = await fetch("https://overpass-api.de/api/interpreter", {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-        "User-Agent": "WayhomeWebsiteDemo/0.1 (nearby police station lookup)",
-      },
-      body: new URLSearchParams({ data: query }),
-      signal: AbortSignal.timeout(25000),
-      cache: "no-store",
-    });
-    if (!response.ok)
-      throw new Error(
-        "OpenStreetMap search is temporarily unavailable. Try again shortly.",
-      );
-
-    const result = (await response.json()) as { elements?: OverpassElement[] };
-    const stations = (result.elements ?? []).flatMap((element) => {
+    const elements = await fetchPoliceElements(query);
+    const stations = elements.flatMap((element) => {
       const point = stationPoint(element);
       if (!point) return [];
       const tags = element.tags ?? {};
@@ -175,10 +195,12 @@ export async function POST(request: Request) {
           "Live map search is temporarily unavailable. Showing the Moodabidri police contact from the police directory.",
       });
     }
-    const error =
-      cause instanceof Error
-        ? cause.message
-        : "Nearby stations could not be loaded. Try again.";
-    return Response.json({ error }, { status: 502 });
+    return Response.json(
+      {
+        error:
+          "Nearby station search is temporarily unavailable. Please try again, or call 112 for immediate help.",
+      },
+      { status: 503 },
+    );
   }
 }
